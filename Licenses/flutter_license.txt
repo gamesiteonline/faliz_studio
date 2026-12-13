@@ -1,0 +1,1 @@
+Flutter License: Copyright 2014 The Flutter Authors. See https://github.com/flutter/flutter/blob/main/LICENSE

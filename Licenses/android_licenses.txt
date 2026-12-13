@@ -1,0 +1,1 @@
+Android SDK Licenses: Manually created for offline build

@@ -1,0 +1,72 @@
+name: Build FALIZ STUDIO APK
+
+on:
+  push:
+    branches: [ main, release ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    name: Build Android APK
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Termux-like environment
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y wget openssh-utils
+          # Install Flutter 3.50.3
+          wget -qO- https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_3.50.3-stable.tar.xz | tar xJC /usr/local
+          export PATH="/usr/local/flutter/bin:$PATH"
+          flutter --version
+
+      - name: Set up Android SDK
+        run: |
+          cd /opt
+          SDK_URL="https://dl.google.com/android/repository/commandlinetools-linux-11076704_latest.zip"
+          wget -q --header "Accept-End-user-agreement: yes" -O sdk-tools.zip "$SDK_URL"
+          mkdir -p cmdline-tools && unzip -q sdk-tools.zip -d cmdline-tools
+          export ANDROID_CMDLINE=/opt/cmdline-tools
+          yes | $ANDROID_CMDLINE/bin/sdkmanager --install "platforms;android-37" "build-tools;37.0.0" "build-tools;36.0.0" "platform-tools"
+          mkdir -p /opt/android-sdk
+          mv /opt/cmdline-tools /opt/android-sdk/
+          export ANDROID_HOME=/opt/android-sdk
+          export ANDROID_SDK_ROOT=/opt/android-sdk
+          $ANDROID_CMDLINE/bin/sdkmanager --licenses
+          $ANDROID_CMDLINE/bin/sdkmanager --accept licenses
+          echo "ANDROID_HOME=$ANDROID_HOME" >> $GITHUB_ENV
+          echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT" >> $GITHUB_ENV
+
+      - name: Accept licenses and install dependencies
+        run: |
+          export PATH="/usr/local/flutter/bin:/opt/android-sdk/platform-tools:$PATH"
+          cd faliz_studio
+          # Create local.properties
+          echo "flutter.sdk=/usr/local/flutter" > local.properties
+          echo "sdk.dir=/opt/android-sdk" >> local.properties
+          # Accept all licenses
+          yes | $ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager --licenses
+          # Install required packages
+          sudo apt-get install -y openjdk-17-jdk headless libc++-dev
+
+      - name: Build debug APK
+        run: |
+          export PATH="/usr/local/flutter/bin:/opt/android-sdk/platform-tools:$PATH"
+          export ANDROID_HOME=/opt/android-sdk
+          export ANDROID_SDK_ROOT=/opt/android-sdk
+          cd faliz_studio
+          # Remove old build artifacts
+          rm -rf build .dart_tool
+          # Get dependencies
+          flutter pub get
+          # Build debug APK (uses JIT, no AOT snapshot needed)
+          flutter build apk --debug --target=lib/main.dart
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: faliz-studio-debug-apk
+          path: faliz_studio/build/app/outputs/flutter-apk/app-debug.apk

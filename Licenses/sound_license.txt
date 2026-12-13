@@ -1,0 +1,1 @@
+Sound library: All one-shots synthesized from scratch, no third-party content
