@@ -1,4 +1,4 @@
-name: Build FALIZ STUDIO APK
+name: Build FALIZ STUDIO Release APK
 
 on:
   push:
@@ -7,9 +7,9 @@ on:
     branches: [ main ]
 
 jobs:
-  build-apk:
+  build-release-apk:
     runs-on: ubuntu-latest
-    name: Build Android APK
+    name: Build Release APK
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -49,10 +49,11 @@ jobs:
           echo "sdk.dir=/opt/android-sdk" >> local.properties
           # Accept all licenses
           yes | $ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager --licenses
+          $ANDROID_CMDLINE/bin/sdkmanager --accept licenses
           # Install required packages
           sudo apt-get install -y openjdk-17-jdk headless libc++-dev
 
-      - name: Build debug APK
+      - name: Build Release APK
         run: |
           export PATH="/usr/local/flutter/bin:/opt/android-sdk/platform-tools:$PATH"
           export ANDROID_HOME=/opt/android-sdk
@@ -62,11 +63,12 @@ jobs:
           rm -rf build .dart_tool
           # Get dependencies
           flutter pub get
-          # Build debug APK (uses JIT, no AOT snapshot needed)
-          flutter build apk --debug --target=lib/main.dart
+          # Build release APK (AOT compilation with engine snapshot)
+          # This uses the x64 host gen_snapshot to produce a working .so for arm64 Android
+          flutter build apk --release --target=lib/main.dart
 
-      - name: Upload APK
+      - name: Upload Release APK
         uses: actions/upload-artifact@v4
         with:
-          name: faliz-studio-debug-apk
-          path: faliz_studio/build/app/outputs/flutter-apk/app-debug.apk
+          name: faliz-studio-release-apk
+          path: faliz_studio/build/app/outputs/flutter-apk/app-release.apk
