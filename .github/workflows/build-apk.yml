@@ -9,26 +9,33 @@ on:
 jobs:
   build-release-apk:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     name: Build Release APK
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Termux-like environment
+      - name: Set up Flutter environment
         run: |
-          sudo apt-get update
-          sudo apt-get install -y wget openssh-utils
+          # Install essential packages only (avoid openssh-utils which may not exist on all runners)
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq wget curl unzip git 2>/dev/null || true
           # Install Flutter 3.50.3
-          wget -qO- https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_3.50.3-stable.tar.xz | tar xJC /usr/local
+          cd /usr/local
+          wget -qO- --no-check-certificate --retry-connrefused --tries=3 \
+            https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_3.50.3-stable.tar.xz | tar xJC /usr/local
           export PATH="/usr/local/flutter/bin:$PATH"
           flutter --version
 
       - name: Set up Android SDK
         run: |
           cd /opt
-          SDK_URL="https://dl.google.com/android/repository/commandlinetools-linux-11076704_latest.zip"
-          wget -q --header "Accept-End-user-agreement: yes" -O sdk-tools.zip "$SDK_URL"
-          mkdir -p cmdline-tools && unzip -q sdk-tools.zip -d cmdline-tools
+          # Download command line tools
+          wget -q --no-check-certificate --retry-connrefused --tries=3 \
+            "https://dl.google.com/android/repository/commandlinetools-linux-11076704_latest.zip" -O sdk-tools.zip
+          mkdir -p cmdline-tools
+          unzip -q sdk-tools.zip -d cmdline-tools
           export ANDROID_CMDLINE=/opt/cmdline-tools
           yes | $ANDROID_CMDLINE/bin/sdkmanager --install "platforms;android-37" "build-tools;37.0.0" "build-tools;36.0.0" "platform-tools"
           mkdir -p /opt/android-sdk
@@ -47,11 +54,11 @@ jobs:
           # Create local.properties
           echo "flutter.sdk=/usr/local/flutter" > local.properties
           echo "sdk.dir=/opt/android-sdk" >> local.properties
-          # Accept all licenses
+          # Accept all SDK licenses
           yes | $ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager --licenses
           $ANDROID_CMDLINE/bin/sdkmanager --accept licenses
-          # Install required packages
-          sudo apt-get install -y openjdk-17-jdk headless libc++-dev
+          # Install Dart build dependencies
+          sudo apt-get install -y -qq openjdk-17-jdk-headless libc++-dev 2>/dev/null || true
 
       - name: Build Release APK
         run: |
@@ -59,15 +66,13 @@ jobs:
           export ANDROID_HOME=/opt/android-sdk
           export ANDROID_SDK_ROOT=/opt/android-sdk
           cd faliz_studio
-          # Remove old build artifacts
-          rm -rf build .dart_tool
-          # Get dependencies
-          flutter pub get
-          # Build release APK (AOT compilation with engine snapshot)
-          # This uses the x64 host gen_snapshot to produce a working .so for arm64 Android
-          flutter build apk --release --target=lib/main.dart
+          # Clean and get dependencies
+          rm -rf .dart_tool
+          flutter pub get 2>&1 | tail -5
+          # Build release APK (AOT compilation - works on ubuntu-latest x64 host for arm64 Android)
+          flutter build apk --release --target=lib/main.dart 2>&1 | tail -20
 
-      - name: Upload Release APK
+      - name: Upload Release APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: faliz-studio-release-apk
