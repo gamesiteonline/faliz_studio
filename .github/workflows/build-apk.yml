@@ -18,15 +18,17 @@ jobs:
 
       - name: Set up Flutter environment
         run: |
-          # Install essential packages only (avoid openssh-utils which may not exist on all runners)
           sudo apt-get update -qq
           sudo apt-get install -y -qq wget curl unzip git 2>/dev/null || true
-          # Install Flutter 3.50.3
           cd /usr/local
-          wget -qO- --no-check-certificate --retry-connrefused --tries=3 \
-            https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_3.50.3-stable.tar.xz | tar xJC /usr/local
-          export PATH="/usr/local/flutter/bin:$PATH"
-          flutter --version
+          wget -q --no-check-certificate --retry-connrefused --tries=3 \
+            -O flutter.tar.xz \
+            https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_3.50.3-stable.tar.xz
+          sudo rm -rf /usr/local/flutter
+          sudo tar xJf flutter.tar.xz -C /usr/local
+          rm flutter.tar.xz
+          echo "/usr/local/flutter/bin" >> "$GITHUB_PATH"
+          /usr/local/flutter/bin/flutter --version
 
       - name: Set up Android SDK
         run: |
