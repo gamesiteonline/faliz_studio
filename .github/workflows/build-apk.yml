@@ -25,7 +25,9 @@ jobs:
             -O "$RUNNER_TEMP/flutter.tar.xz" \
             https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_3.50.3-stable.tar.xz
           # Extract Flutter to /usr/local with sudo
+          sudo rm -rf /usr/local/flutter
           sudo tar -xJf "$RUNNER_TEMP/flutter.tar.xz" -C /usr/local
+          sudo chown -R "$USER":"$USER" /usr/local/flutter
           echo "/usr/local/flutter/bin" >> "$GITHUB_PATH"
           /usr/local/flutter/bin/flutter --version
 
