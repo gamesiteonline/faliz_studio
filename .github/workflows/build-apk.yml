@@ -33,42 +33,38 @@ jobs:
 
       - name: Set up Android SDK
         run: |
-          cd /opt
-          # Download command line tools
-          wget -q --no-check-certificate --retry-connrefused --tries=3 \
-            "https://dl.google.com/android/repository/commandlinetools-linux-11076704_latest.zip" -O sdk-tools.zip
-          mkdir -p cmdline-tools
-          unzip -q sdk-tools.zip -d cmdline-tools
-          export ANDROID_CMDLINE=/opt/cmdline-tools
-          yes | $ANDROID_CMDLINE/bin/sdkmanager --install "platforms;android-37" "build-tools;37.0.0" "build-tools;36.0.0" "platform-tools"
-          mkdir -p /opt/android-sdk
-          mv /opt/cmdline-tools /opt/android-sdk/
-          export ANDROID_HOME=/opt/android-sdk
-          export ANDROID_SDK_ROOT=/opt/android-sdk
-          $ANDROID_CMDLINE/bin/sdkmanager --licenses
-          $ANDROID_CMDLINE/bin/sdkmanager --accept licenses
-          echo "ANDROID_HOME=$ANDROID_HOME" >> $GITHUB_ENV
-          echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT" >> $GITHUB_ENV
+          export ANDROID_HOME="$RUNNER_TEMP/android-sdk"
+          export ANDROID_SDK_ROOT="$ANDROID_HOME"
+          SDK_TOOLS_ARCHIVE="$RUNNER_TEMP/commandlinetools.zip"
+          wget --retry-connrefused --tries=3 \
+            --header="Accept-End-User-Agreement: yes" \
+            "https://dl.google.com/android/repository/commandlinetools-linux-11076704_latest.zip" \
+            -O "$SDK_TOOLS_ARCHIVE"
+          mkdir -p "$ANDROID_HOME/cmdline-tools"
+          unzip -q "$SDK_TOOLS_ARCHIVE" -d "$ANDROID_HOME/cmdline-tools"
+          mv "$ANDROID_HOME/cmdline-tools/cmdline-tools" "$ANDROID_HOME/cmdline-tools/latest"
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --licenses
+          "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --install \
+            "platforms;android-37" "build-tools;37.0.0" "platform-tools"
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT" >> "$GITHUB_ENV"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
 
       - name: Accept licenses and install dependencies
         run: |
-          export PATH="/usr/local/flutter/bin:/opt/android-sdk/platform-tools:$PATH"
-          cd faliz_studio
-          # Create local.properties
-          echo "flutter.sdk=/usr/local/flutter" > local.properties
-          echo "sdk.dir=/opt/android-sdk" >> local.properties
-          # Accept all SDK licenses
-          yes | $ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager --licenses
-          $ANDROID_CMDLINE/bin/sdkmanager --accept licenses
+          export PATH="/usr/local/flutter/bin:$ANDROID_HOME/platform-tools:$PATH"
+          echo "flutter.sdk=/usr/local/flutter" > android/local.properties
+          echo "sdk.dir=$ANDROID_SDK_ROOT" >> android/local.properties
           # Install Dart build dependencies
           sudo apt-get install -y -qq openjdk-17-jdk-headless libc++-dev 2>/dev/null || true
 
       - name: Build Release APK
         run: |
-          export PATH="/usr/local/flutter/bin:/opt/android-sdk/platform-tools:$PATH"
-          export ANDROID_HOME=/opt/android-sdk
-          export ANDROID_SDK_ROOT=/opt/android-sdk
-          cd faliz_studio
+          set -o pipefail
+          export ANDROID_HOME="$RUNNER_TEMP/android-sdk"
+          export ANDROID_SDK_ROOT="$ANDROID_HOME"
+          export PATH="/usr/local/flutter/bin:$ANDROID_HOME/platform-tools:$PATH"
           # Clean and get dependencies
           rm -rf .dart_tool
           flutter pub get 2>&1 | tail -5
@@ -79,4 +75,4 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: faliz-studio-release-apk
-          path: faliz_studio/build/app/outputs/flutter-apk/app-release.apk
+          path: build/app/outputs/flutter-apk/app-release.apk
